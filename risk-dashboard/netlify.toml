@@ -1,0 +1,15 @@
+# Netlify 配置
+# 静态站点发布 public/ 目录（.env 等敏感文件不在其中，不会被当静态资源暴露）。
+# 函数放在 netlify/functions/，通过 rewrite 让前端继续用 /api/ask 访问。
+
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+
+# /api/* -> /.netlify/functions/* （status=200 是 rewrite/proxy，保留 POST 方法与 body）
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200

@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>企业地缘风险监测台</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<style>
+/* ============ 令牌 ============ */
+:root {
+  color-scheme: light;
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --glass: rgba(255, 255, 255, 0.82);
+  --ink: #1a1a1a;
+  --ink-2: #525252;
+  --ink-3: #737373;
+  --line: #e8e8e8;
+  --line-strong: #d9d9d9;
+  --accent: #1a56db;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-snap-type: y proximity; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============ 世界地图背景 ============ */
+.world-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.world-bg canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.5;
+  filter: blur(3px);
+  -webkit-filter: blur(3px);
+}
+
+/* ============ 分页结构 ============ */
+.content { position: relative; z-index: 1; }
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  scroll-snap-align: start;
+}
+.page-inner { width: 100%; max-width: 1160px; margin: 0 auto; padding: 72px 28px; }
+
+/* 章节头 */
+.eyebrow { display: block; font-size: 11px; letter-spacing: 0.18em; color: var(--ink-3); margin-bottom: 12px; text-transform: uppercase; }
+.section-title { margin: 0 0 8px; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.section-sub { margin: 0 0 36px; font-size: 14px; color: var(--ink-2); }
+
+/* ============ 第一页 · 概览 ============ */
+.page-hero .page-inner { display: flex; flex-direction: column; justify-content: center; min-height: 88vh; }
+.hero-eyebrow { font-size: 12px; letter-spacing: 0.22em; color: var(--ink-3); text-transform: uppercase; margin: 0 0 18px; }
+.hero-title {
+  margin: 0 0 18px;
+  font-size: clamp(36px, 6vw, 58px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  color: var(--ink);
+}
+.hero-desc { margin: 0; max-width: 520px; font-size: 15px; color: var(--ink-2); }
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 72px;
+  border-top: 1px solid var(--line);
+  padding-top: 36px;
+}
+.kpi { padding: 0 32px; border-left: 1px solid var(--line); }
+.kpi:first-child { border-left: none; padding-left: 0; }
+.kpi-label { font-size: 12px; color: var(--ink-3); letter-spacing: 0.05em; margin-bottom: 14px; }
+.kpi-value {
+  font-size: 42px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: proportional-nums;
+}
+.kpi-meta { font-size: 12px; color: var(--ink-3); margin-top: 14px; }
+
+.scroll-hint {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ink-3);
+}
+.scroll-hint::after { content: ''; width: 1px; height: 34px; background: var(--line-strong); }
+
+/* ============ 玻璃面板 ============ */
+.panel {
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 30px 32px;
+}
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.panel-title { margin: 0 0 22px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.chart-wrap { position: relative; height: 320px; }
+
+/* ============ 明细表 ============ */
+.table-panel { padding: 0; overflow: hidden; }
+.table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 22px 32px 14px;
+}
+.table-head .panel-title { margin: 0; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+.filter-btn {
+  border: none;
+  background: none;
+  padding: 5px 11px;
+  font-size: 13px;
+  color: var(--ink-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 2px solid transparent;
+  font-family: inherit;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.filter-btn .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c, transparent); flex: none; }
+.filter-btn:hover { color: var(--ink); }
+.filter-btn.active { color: var(--ink); font-weight: 500; border-bottom-color: var(--ink); }
+
+.table-scroll { overflow: auto; max-height: 54vh; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink-3);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-align: left;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+tbody td { padding: 15px 16px; border-bottom: 1px solid var(--line); color: var(--ink); vertical-align: top; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr { transition: background 0.12s ease; }
+tbody tr:hover td { background: rgba(0, 0, 0, 0.025); }
+.td-id { white-space: nowrap; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.td-date { white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.td-country { white-space: nowrap; }
+.td-risk { white-space: nowrap; }
+.risk-tag { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.risk-tag .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.td-title { max-width: 380px; }
+.title-main { color: var(--ink); font-weight: 500; }
+.title-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.td-source { color: var(--ink-2); white-space: nowrap; }
+.empty-state { text-align: center; padding: 48px; color: var(--ink-3); }
+
+/* ============ 问答 ============ */
+.ask-hint { margin: 0 0 18px; font-size: 13px; color: var(--ink-2); }
+.ask-hint strong { color: var(--ink); font-weight: 600; }
+.ask-row { display: flex; gap: 10px; align-items: stretch; }
+.ask-input {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+  resize: vertical;
+  min-height: 48px;
+  transition: border-color 0.15s ease;
+}
+.ask-input:focus { outline: none; border-color: var(--ink-3); }
+.ask-input::placeholder { color: var(--ink-3); }
+.ask-btn {
+  background: var(--ink);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0 28px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+.ask-btn:hover { background: #333333; }
+.ask-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ask-status { margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+.ask-status.error { color: #c23737; }
+.ask-answer {
+  margin-top: 18px;
+  border-left: 2px solid var(--line-strong);
+  padding: 2px 0 2px 16px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ask-answer .answer-label { font-size: 11px; color: var(--ink-3); letter-spacing: 0.06em; margin-bottom: 8px; }
+
+/* ============ 页脚 ============ */
+.footer { position: relative; z-index: 1; text-align: center; font-size: 12px; color: var(--ink-3); padding: 24px 0 40px; }
+
+/* ============ 右侧圆点导航 ============ */
+.dot-nav {
+  position: fixed;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dot-nav .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  position: relative;
+  display: block;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.dot-nav .dot.active { background: var(--ink); }
+.dot-nav .dot:hover { transform: scale(1.4); }
+.dot-nav .dot-label {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--ink-3);
+  opacity: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.dot-nav .dot:hover .dot-label { opacity: 1; }
+
+@media (max-width: 900px) {
+  .charts-grid { grid-template-columns: 1fr; }
+  .dot-nav { display: none; }
+}
+@media (max-width: 720px) {
+  .kpi-row { grid-template-columns: 1fr 1fr; gap: 30px 24px; }
+  .kpi { border-left: none; padding: 0; }
+  .kpi-value { font-size: 32px; }
+}
+@media (max-width: 640px) {
+  .page-inner { padding: 56px 18px; }
+  .ask-row { flex-direction: column; }
+  .ask-btn { padding: 12px 0; }
+}
+</style>
+</head>
+<body>
+<div class="world-bg"><canvas id="world-map"></canvas></div>
+
+<div class="content">
+  <!-- 01 · 概览 -->
+  <section class="page page-hero" id="page-hero">
+    <div class="page-inner">
+      <p class="hero-eyebrow">Geopolitical Risk Monitor</p>
+      <h1 class="hero-title">企业地缘风险监测台</h1>
+      <p class="hero-desc">基于清洗后的风险事件数据，跟踪半导体供应链在关键国家 / 地区的政策、准入、政社与稳定风险。</p>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-label">事件总数</div>
+          <div class="kpi-value" id="stat-total" data-count="25">25</div>
+          <div class="kpi-meta">已清洗去重后</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">涉及国家 / 地区</div>
+          <div class="kpi-value" id="stat-countries" data-count="21">21</div>
+          <div class="kpi-meta" id="stat-country-list" title="">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">风险类型数</div>
+          <div class="kpi-value" id="stat-risk-types" data-count="5">5</div>
+          <div class="kpi-meta">五类风险全覆盖</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">监测时间跨度</div>
+          <div class="kpi-value" id="stat-date-range">—</div>
+          <div class="kpi-meta" id="stat-date-range-meta">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="scroll-hint">向下滚动</div>
+  </section>
+
+  <!-- 02 · 分布 -->
+  <section class="page" id="page-charts">
+    <div class="page-inner">
+      <span class="eyebrow">02 · 分布</span>
+      <h2 class="section-title">风险分布与趋势</h2>
+      <p class="section-sub">五类风险的规模分布，以及 2026 上半年的事件数量走势。</p>
+      <div class="charts-grid">
+        <div class="panel reveal">
+          <h3 class="panel-title">五类风险分布</h3>
+          <div class="chart-wrap"><canvas id="riskBarChart"></canvas></div>
+        </div>
+        <div class="panel reveal">
+          <h3 class="panel-title">按月事件数趋势</h3>
+          <div class="chart-wrap"><canvas id="monthLineChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 · 明细 -->
+  <section class="page" id="page-table">
+    <div class="page-inner">
+      <span class="eyebrow">03 · 明细</span>
+      <h2 class="section-title">风险事件明细</h2>
+      <p class="section-sub">全部已清洗事件，可按风险类型筛选。</p>
+      <div class="panel table-panel reveal">
+        <div class="table-head">
+          <h3 class="panel-title">事件列表</h3>
+          <div class="filter-bar">
+            <button class="filter-btn active" data-filter="all">全部</button>
+            <button class="filter-btn" data-filter="政策突变"><span class="dot" style="--c:#2a78d6"></span>政策突变</button>
+            <button class="filter-btn" data-filter="准入受阻"><span class="dot" style="--c:#eb6834"></span>准入受阻</button>
+            <button class="filter-btn" data-filter="政社夹击"><span class="dot" style="--c:#1baf7a"></span>政社夹击</button>
+            <button class="filter-btn" data-filter="政局失稳"><span class="dot" style="--c:#eda100"></span>政局失稳</button>
+            <button class="filter-btn" data-filter="沉没成本"><span class="dot" style="--c:#e87ba4"></span>沉没成本</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>发布日期</th>
+                <th>国家</th>
+                <th>风险类型</th>
+                <th>标题</th>
+                <th>来源</th>
+              </tr>
+            </thead>
+            <tbody id="event-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 · 问答 -->
+  <section class="page" id="page-ask">
+    <div class="page-inner">
+      <span class="eyebrow">04 · 问答</span>
+      <h2 class="section-title">风险智能问答</h2>
+      <p class="section-sub">以企业风险分析师身份，仅依据本批数据回答。</p>
+      <div class="panel reveal">
+        <p class="ask-hint">基于全部 <strong id="ask-count">25</strong> 条风险事件数据，仅依据本批数据回答。</p>
+        <div class="ask-row">
+          <textarea id="ask-input" class="ask-input" rows="2" placeholder="例如：哪些国家的政策突变风险最集中？"></textarea>
+          <button id="ask-btn" class="ask-btn">提问</button>
+        </div>
+        <div id="ask-status" class="ask-status" hidden></div>
+        <div id="ask-answer" class="ask-answer" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    数据来源：raw_risk_news.csv（清洗后 25 条） · 风险问答由 DeepSeek 提供
+  </footer>
+</div>
+
+<nav class="dot-nav">
+  <a class="dot active" href="#page-hero" data-target="page-hero"><span class="dot-label">概览</span></a>
+  <a class="dot" href="#page-charts" data-target="page-charts"><span class="dot-label">分布</span></a>
+  <a class="dot" href="#page-table" data-target="page-table"><span class="dot-label">明细</span></a>
+  <a class="dot" href="#page-ask" data-target="page-ask"><span class="dot-label">问答</span></a>
+</nav>
+
+<script>
+const DASHBOARD_DATA = {"rows": [{"news_id": "NEWS016", "发布日期": "2026-05-07", "国家": "印度", "风险类型": "政策突变", "标题": "印度将成熟制程芯片纳入本土制造激励计划", "正文摘要": "印度电子和信息技术部将成熟制程芯片纳入生产挂钩激励计划，同时提高整机进口壁垒，倒逼供应链本地化。", "来源": "铸币报"}, {"news_id": "NEWS001", "发布日期": "2026-01-08", "国家": "美国", "风险类型": "政策突变", "标题": "美国商务部拟将更多成熟制程芯片纳入出口管制", "正文摘要": "美国商务部发布新规草案，拟对28纳米及以下部分成熟制程设备和材料扩大对华出口限制，多家中国晶圆厂扩产计划受影响。", "来源": "路透社"}, {"news_id": "NEWS014", "发布日期": "2026-04-16", "国家": "美国", "风险类型": "沉没成本", "标题": "某中资企业宣布减记美国封测工厂投资", "正文摘要": "受关税和政府采购禁令影响，某中资企业宣布对其美国封装测试厂计提减值损失约2.3亿美元，考虑整体出售。", "来源": "财新"}, {"news_id": "NEWS926", "发布日期": "2026-03-04", "国家": "美国", "风险类型": "政社夹击", "标题": "美国工会与议员施压重审中资半导体并购案", "正文摘要": "美国劳工团体联合多名议员致信CFIUS， 要求重新审查一起已获批的中资功率器件企业并购案。", "来源": "华尔街日报"}, {"news_id": "NEWS019", "发布日期": "2026-05-28", "国家": "马来西亚", "风险类型": "准入受阻", "标题": "马来西亚收紧槟城封测园区外劳配额", "正文摘要": "马来西亚收紧槟城州电子制造业外籍劳工配额审批，多家封测厂扩产计划的人力缺口扩大。", "来源": "星报"}, {"news_id": "NEWS018", "发布日期": "2026-05-21", "国家": "欧盟", "风险类型": "政社夹击", "标题": "欧洲议会决议呼吁审查中企参与的芯片项目", "正文摘要": "欧洲议会通过不具约束力决议， 呼吁成员国审查中国企业参与的半导体制造与研发合作项目。", "来源": "政客欧洲版"}, {"news_id": "NEWS011", "发布日期": "2026-03-26", "国家": "菲律宾", "风险类型": "政社夹击", "标题": "菲律宾社区抗议半导体园区取水计划", "正文摘要": "菲律宾某封测园区因大规模取水计划遭当地社区持续抗议，环保组织已提起行政诉讼。", "来源": "马尼拉公报"}, {"news_id": "NEWS024", "发布日期": "2026-07-02", "国家": "肯尼亚", "风险类型": "政社夹击", "标题": "肯尼亚社区因征地纠纷阻断数据中心配套施工", "正文摘要": "肯尼亚某数据中心及电子组装配套项目因征地补偿纠纷遭沿线社区阻工，已中断三周。", "来源": "民族日报"}, {"news_id": "NEWS004", "发布日期": "2026-02-03", "国家": "缅甸", "风险类型": "政局失稳", "标题": "缅甸边境冲突致电子元器件陆运通道中断", "正文摘要": "缅北武装冲突扩大，经缅甸中转的电子元器件陆运通道中断，区域供应链被迫改道海运，交期延长三周。", "来源": "新华社"}, {"news_id": "NEWS927", "发布日期": "2026-06-04", "国家": "美国", "风险类型": "政策突变", "标题": "美国对东南亚转口芯片启动原产地调查", "正文摘要": "美国海关对经越南、马来西亚转口的芯片产品启动原产地调查，或追溯征收反规避关税。", "来源": "路透社"}, {"news_id": "NEWS023", "发布日期": "2026-06-25", "国家": "日本", "风险类型": "政策突变", "标题": "日本扩大半导体材料出口管理清单", "正文摘要": "日本经济产业省将更多光刻胶与特种气体品类纳入出口管理清单， 中国下游厂商备货周期拉长。", "来源": "日经新闻"}, {"news_id": "NEWS021", "发布日期": "2026-06-11", "国家": "阿根廷", "风险类型": "沉没成本", "标题": "阿根廷比索贬值致电子制造项目投资缩水", "正文摘要": "阿根廷货币大幅贬值，某外资参与的电子制造项目美元计价回报大幅缩水，股东考虑退出。", "来源": "布宜诺斯艾利斯先驱报"}, {"news_id": "NEWS017", "发布日期": "2026-05-14", "国家": "尼日利亚", "风险类型": "政局失稳", "标题": "尼日利亚大选临近引发外资数字基建观望", "正文摘要": "尼日利亚大选前政策不确定性上升，多个数据中心与电子组装项目融资方要求增加政治风险保险条款。", "来源": "非洲商业内幕"}, {"news_id": "NEWS007", "发布日期": "2026-02-25", "国家": "印度尼西亚", "风险类型": "政策突变", "标题": "印尼突然上调半导体设备进口增值税", "正文摘要": "印尼财政部发布条例，对半导体制造和封测设备进口增值税从11%上调至15%，即日生效。", "来源": "雅加达邮报"}, {"news_id": "NEWS006", "发布日期": "2026-02-18", "国家": "墨西哥", "风险类型": "准入受阻", "标题": "墨西哥暂停发放新电子制造园区外资准入许可", "正文摘要": "墨西哥经济部宣布暂停发放新的电子制造园区外资准入许可，等待新的近岸外包审查框架出台。", "来源": "金融时报"}, {"news_id": "NEWS012", "发布日期": "2026-04-02", "国家": "荷兰", "风险类型": "政策突变", "标题": "荷兰进一步收紧先进光刻机维保服务许可", "正文摘要": "荷兰政府宣布扩大出口管制范围，已售光刻设备的部分维保和备件服务对华需逐案申请许可证。", "来源": "彭博社"}, {"news_id": "NEWS015", "发布日期": "2026-04-23", "国家": "沙特阿拉伯", "风险类型": "准入受阻", "标题": "沙特要求半导体供应商满足本地化率新规", "正文摘要": "沙特新规要求政府相关项目电子元器件供应商本地化率不低于40%，外资厂商面临合规压力。", "来源": "阿拉伯新闻"}, {"news_id": "NEWS009", "发布日期": "2026-03-12", "国家": "埃及", "风险类型": "政局失稳", "标题": "埃及货币危机致电子组装项目付款拖欠", "正文摘要": "埃及外汇储备紧张，某电子组装园区项目业主方已拖欠设备款六个月，半导体设备供应商被迫暂停发货。", "来源": "中东经济文摘"}, {"news_id": "NEWS003", "发布日期": "2026-01-22", "国家": "印度", "风险类型": "政社夹击", "标题": "印度本土厂商联合请愿要求提高芯片进口关税", "正文摘要": "印度五家本土半导体厂商向政府联合请愿， 要求提高成熟制程芯片进口关税， 并发起反倾销调查申请。", "来源": "经济时报"}, {"news_id": "NEWS010", "发布日期": "2026-03-19", "国家": "巴西", "风险类型": "准入受阻", "标题": "巴西对中国芯片厂商产品认证启动复审", "正文摘要": "巴西国家电信局宣布对三家中国芯片厂商的产品认证启动复审，理由是检测报告存在程序瑕疵。", "来源": "环球报"}, {"news_id": "NEWS025", "发布日期": "2026-07-09", "国家": "英国", "风险类型": "准入受阻", "标题": "英国以国家安全为由否决一起芯片设计公司收购案", "正文摘要": "英国政府依据《国家安全与投资法》否决一起涉及芯片设计初创公司的外资收购案。", "来源": "金融时报"}, {"news_id": "NEWS022", "发布日期": "2026-06-18", "国家": "巴基斯坦", "风险类型": "政局失稳", "标题": "巴基斯坦安全局势推高电子产业园安保成本", "正文摘要": "巴基斯坦西北部安全事件频发，某中资参与的电子产业园安保成本上升，工期预计延长一年。", "来源": "黎明报"}, {"news_id": "NEWS002", "发布日期": "2026-01-15", "国家": "越南", "风险类型": "准入受阻", "标题": "越南推迟审批中资封测工厂建设许可", "正文摘要": "越南工贸部以环评补充材料为由，第三次推迟某中资芯片封装测试工厂的建设许可审批，项目已停滞八个月。", "来源": "越南快讯"}, {"news_id": "NEWS005", "发布日期": "2026-02-11", "国家": "德国", "风险类型": "政策突变", "标题": "德国将晶圆厂列为关键基础设施加强外资审查", "正文摘要": "德国内政部将半导体制造设施纳入关键基础设施保护名录，外资参股相关项目须接受额外安全审查。", "来源": "明镜周刊"}, {"news_id": "NEWS013", "发布日期": "2026-04-09", "国家": "泰国", "风险类型": "政局失稳", "标题": "泰国政局动荡拖累东部经济走廊电子产业招标", "正文摘要": "泰国联合政府解散重组， 东部经济走廊多个电子与半导体产业配套项目招标无限期推迟。", "来源": "曼谷邮报"}], "riskLabels": ["政策突变", "准入受阻", "政社夹击", "政局失稳", "沉没成本"], "riskData": [7, 6, 5, 5, 2], "riskColors": ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"], "months": ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07"], "monthData": [3, 4, 4, 4, 4, 4, 2], "stats": {"total": 25, "countryCount": 21, "riskTypeCount": 5, "dateMin": "2026-01-08", "dateMax": "2026-07-09", "countries": ["印度", "印度尼西亚", "埃及", "墨西哥", "尼日利亚", "巴基斯坦", "巴西", "德国", "日本", "欧盟", "沙特阿拉伯", "泰国", "缅甸", "美国", "肯尼亚", "英国", "荷兰", "菲律宾", "越南", "阿根廷", "马来西亚"]}};
+
+const riskColorMap = {"政策突变": "#2a78d6", "准入受阻": "#eb6834", "政社夹击": "#1baf7a", "政局失稳": "#eda100", "沉没成本": "#e87ba4"};
+const SURFACE = '#ffffff';
+const MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches === false;
+
+Chart.defaults.color = '#737373';
+Chart.defaults.borderColor = '#e8e8e8';
+Chart.defaults.font.family = "system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif";
+
+const tooltipStyle = {
+  backgroundColor: '#ffffff',
+  titleColor: '#1a1a1a',
+  bodyColor: '#1a1a1a',
+  borderColor: '#e8e8e8',
+  borderWidth: 1,
+  padding: 10,
+  cornerRadius: 6,
+};
+
+// —— 世界地图（点阵，背景） ——
+(function drawWorld() {
+  const canvas = document.getElementById('world-map');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const COLS = 64, ROWS = 32;
+  const LAND = [
+    [],
+    [[20,26],[36,60]],
+    [[9,27],[34,62]],
+    [[1,5],[7,20],[22,27],[30,31],[33,62]],
+    [[1,5],[7,20],[23,26],[29,32],[33,63]],
+    [[1,4],[8,19],[24,25],[27,27],[29,30],[31,63]],
+    [[1,3],[9,18],[21,21],[28,29],[30,32],[33,63]],
+    [[8,18],[29,63]],
+    [[7,18],[29,33],[35,63]],
+    [[7,18],[28,33],[35,47],[48,53],[55,57]],
+    [[8,18],[25,31],[33,43],[47,53]],
+    [[8,17],[19,19],[23,31],[35,38],[41,44],[46,52]],
+    [[9,16],[19,19],[22,31],[35,37],[41,44],[45,48],[50,51]],
+    [[10,15],[18,20],[21,30],[34,36],[42,44],[45,48],[50,51]],
+    [[12,14],[17,21],[22,29],[33,36],[43,43],[45,48],[50,50]],
+    [[13,14],[15,19],[23,30],[31,33],[34,36],[43,43],[46,48],[50,51]],
+    [[15,19],[24,31],[32,33],[36,36],[45,48],[52,53]],
+    [[16,22],[31,34],[35,37],[45,48],[52,53]],
+    [[17,23],[31,34],[36,36],[46,51]],
+    [[18,22],[30,31],[32,33],[37,37],[48,52]],
+    [[18,21],[30,30],[31,32],[35,36],[48,53]],
+    [[18,20],[30,32],[48,53]],
+    [[18,20],[31,32],[49,53]],
+    [[18,19],[50,53],[54,54],[57,57]],
+    [[18,19],[53,54],[57,58]],
+    [[18,18],[57,58]],
+    [], [], [], [], [], []
+  ];
+
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const cell = Math.min(w / (COLS + 8), h / (ROWS + 6));
+    const ox = (w - COLS * cell) / 2;
+    const oy = (h - ROWS * cell) / 2;
+    const r = Math.max(0.9, cell * 0.27);
+    ctx.fillStyle = '#b8b8b8';
+    for (let row = 0; row < ROWS; row++) {
+      const runs = LAND[row] || [];
+      for (let i = 0; i < runs.length; i++) {
+        for (let c = runs[i][0]; c <= runs[i][1]; c++) {
+          ctx.beginPath();
+          ctx.arc(ox + (c + 0.5) * cell, oy + (row + 0.5) * cell, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+  render();
+  let t;
+  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 150); });
+})();
+
+// —— KPI ——
+function monthSpan(min, max) {
+  const [y1, m1] = min.split('-').map(Number);
+  const [y2, m2] = max.split('-').map(Number);
+  return (y2 - y1) * 12 + (m2 - m1) + 1;
+}
+document.getElementById('stat-total').textContent = DASHBOARD_DATA.stats.total.toLocaleString('zh-CN');
+document.getElementById('stat-countries').textContent = DASHBOARD_DATA.stats.countryCount;
+const countryListEl = document.getElementById('stat-country-list');
+countryListEl.textContent = '覆盖 ' + DASHBOARD_DATA.stats.countryCount + ' 个国家 / 地区';
+countryListEl.title = DASHBOARD_DATA.stats.countries.join('、');
+document.getElementById('stat-risk-types').textContent = DASHBOARD_DATA.stats.riskTypeCount;
+document.getElementById('stat-date-range').textContent = monthSpan(DASHBOARD_DATA.stats.dateMin, DASHBOARD_DATA.stats.dateMax) + ' 个月';
+document.getElementById('stat-date-range-meta').textContent =
+  `${DASHBOARD_DATA.stats.dateMin.slice(0, 4)}年${parseInt(DASHBOARD_DATA.stats.dateMin.slice(5, 7))}月 — ${parseInt(DASHBOARD_DATA.stats.dateMax.slice(5, 7))}月`;
+
+// —— 柱状图 ——
+new Chart(document.getElementById('riskBarChart'), {
+  type: 'bar',
+  data: {
+    labels: DASHBOARD_DATA.riskLabels,
+    datasets: [{
+      label: '事件数',
+      data: DASHBOARD_DATA.riskData,
+      backgroundColor: DASHBOARD_DATA.riskColors,
+      borderRadius: 3,
+      borderSkipped: 'bottom',
+      barThickness: 26,
+      maxBarThickness: 26,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 650, easing: 'easeOutQuart' },
+    plugins: { legend: { display: false }, tooltip: { ...tooltipStyle, callbacks: { label: (ctx) => `${ctx.label}：${ctx.raw} 条` } } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#ececec' }, border: { display: false }, ticks: { stepSize: 1, color: '#737373' } },
+      x: { grid: { display: false }, border: { display: false }, ticks: { color: '#525252' } }
+    }
+  }
+});
+
+// —— 折线图 ——
+new Chart(document.getElementById('monthLineChart'), {
+  type: 'line',
+  data: {
+    labels: DASHBOARD_DATA.months,
+    datasets: [{
+      label: '事件数',
+      data: DASHBOARD_DATA.monthData,
+      borderColor: '#2a78d6',
+      backgroundColor: 'rgba(42, 120, 214, 0.10)',
+      borderWidth: 2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      pointBackgroundColor: '#2a78d6',
+      pointBorderColor: SURFACE,
+      pointBorderWidth: 2,
+      tension: 0.3,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    animation: { duration: 650, easing: 'easeOutQuart' },
+    plugins: { legend: { display: false }, tooltip: { ...tooltipStyle } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#ececec' }, border: { display: false }, ticks: { stepSize: 1, color: '#737373' } },
+      x: { grid: { color: '#ececec' }, border: { display: false }, ticks: { color: '#525252' } }
+    }
+  }
+});
+
+// —— 表格 ——
+const tbody = document.getElementById('event-table-body');
+function renderTableSync(filter = 'all') {
+  tbody.replaceChildren();
+  const filtered = filter === 'all' ? DASHBOARD_DATA.rows : DASHBOARD_DATA.rows.filter(r => r.风险类型 === filter);
+
+  if (filtered.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'empty-state';
+    td.textContent = '暂无符合条件的事件';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const r of filtered) {
+    const tr = document.createElement('tr');
+    const color = riskColorMap[r.风险类型] || '#737373';
+    tr.innerHTML = `
+      <td class="td-id">${r.news_id}</td>
+      <td class="td-date">${r.发布日期}</td>
+      <td class="td-country">${r.国家}</td>
+      <td class="td-risk"><span class="risk-tag"><span class="dot" style="background:${color}"></span><span class="risk-name">${r.风险类型}</span></span></td>
+      <td class="td-source">${r.来源}</td>
+    `;
+    const titleTd = document.createElement('td');
+    titleTd.className = 'td-title';
+    const tMain = document.createElement('div');
+    tMain.className = 'title-main';
+    tMain.textContent = r.标题;
+    const tSub = document.createElement('div');
+    tSub.className = 'title-sub';
+    tSub.textContent = r.正文摘要;
+    tSub.title = r.正文摘要;
+    titleTd.appendChild(tMain);
+    titleTd.appendChild(tSub);
+    tr.insertBefore(titleTd, tr.children[4]);
+    frag.appendChild(tr);
+  }
+  tbody.appendChild(frag);
+}
+renderTableSync();
+
+// —— 筛选 ——
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const filter = btn.dataset.filter;
+
+    if (window.gsap && MOTION) {
+      gsap.timeline()
+        .to(tbody, { opacity: 0, y: 6, duration: 0.13, ease: 'power2.in' })
+        .add(() => renderTableSync(filter))
+        .to(tbody, { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' })
+        .fromTo(btn, { scale: 0.94 }, { scale: 1, duration: 0.3, ease: 'back.out(2)' }, 0);
+    } else {
+      renderTableSync(filter);
+    }
+  });
+});
+
+// —— 问答 ——
+const askInput = document.getElementById('ask-input');
+const askBtn = document.getElementById('ask-btn');
+const askStatus = document.getElementById('ask-status');
+const askAnswer = document.getElementById('ask-answer');
+document.getElementById('ask-count').textContent = DASHBOARD_DATA.stats.total;
+
+function setAskStatus(text, isError = false) {
+  askStatus.textContent = text;
+  askStatus.classList.toggle('error', isError);
+  askStatus.hidden = false;
+}
+
+async function submitQuestion() {
+  const question = askInput.value.trim();
+  if (!question) return;
+
+  askBtn.disabled = true;
+  askBtn.textContent = '分析中…';
+  askAnswer.hidden = true;
+  setAskStatus('正在分析，请稍候…', false);
+
+  try {
+    const resp = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || `请求失败（${resp.status}）`);
+    if (!data.answer) throw new Error('未收到有效回答');
+
+    const label = document.createElement('div');
+    label.className = 'answer-label';
+    label.textContent = '分析师回答';
+    const body = document.createElement('div');
+    body.textContent = data.answer;
+
+    askAnswer.innerHTML = '';
+    askAnswer.appendChild(label);
+    askAnswer.appendChild(body);
+    askAnswer.hidden = false;
+    askStatus.hidden = true;
+
+    if (window.gsap && MOTION) {
+      gsap.fromTo(askAnswer, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' });
+    }
+  } catch (err) {
+    setAskStatus('出错了：' + err.message, true);
+  } finally {
+    askBtn.disabled = false;
+    askBtn.textContent = '提问';
+  }
+}
+
+askBtn.addEventListener('click', submitQuestion);
+askInput.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') submitQuestion();
+});
+
+// —— 圆点导航 scrollspy ——
+const dots = document.querySelectorAll('.dot-nav .dot');
+const spy = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      dots.forEach(d => d.classList.toggle('active', d.dataset.target === e.target.id));
+    }
+  });
+}, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+['page-hero', 'page-charts', 'page-table', 'page-ask'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) spy.observe(el);
+});
+
+// —— GSAP 动效 ——
+(function initMotion() {
+  if (!window.gsap) return;
+  gsap.registerPlugin(ScrollTrigger);
+  if (!MOTION) return;
+
+  gsap.timeline({ defaults: { ease: 'power3.out' } })
+    .from('.hero-eyebrow', { y: 16, opacity: 0, duration: 0.5 })
+    .from('.hero-title', { y: 24, opacity: 0, duration: 0.7 }, '-=0.25')
+    .from('.hero-desc', { y: 16, opacity: 0, duration: 0.5 }, '-=0.4')
+    .from('.kpi', { y: 18, opacity: 0, duration: 0.45, stagger: 0.07 }, '-=0.25');
+
+  document.querySelectorAll('.kpi-value[data-count]').forEach(el => {
+    const target = parseInt(el.dataset.count, 10);
+    const obj = { v: 0 };
+    gsap.to(obj, {
+      v: target, duration: 1, delay: 0.25, ease: 'power2.out',
+      onUpdate() { el.textContent = Math.round(obj.v).toLocaleString('zh-CN'); },
+      onComplete() { el.textContent = target.toLocaleString('zh-CN'); },
+    });
+  });
+
+  gsap.utils.toArray('.reveal').forEach(el => {
+    gsap.from(el, {
+      y: 28, opacity: 0, duration: 0.6, ease: 'power3.out',
+      scrollTrigger: { trigger: el, start: 'top 85%', toggleActions: 'play none none none' },
+    });
+  });
+
+  ScrollTrigger.refresh();
+})();
+</script>
+</body>
+</html>

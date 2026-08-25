@@ -1,0 +1,10 @@
+{
+  "name": "risk-dashboard",
+  "private": true,
+  "scripts": {
+    "dev": "node dev-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
